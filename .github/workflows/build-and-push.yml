@@ -90,40 +90,49 @@ jobs:
 
       - name: Calculate semantic version
         id: version
+        env:
+          VERSION_BUMP: ${{ github.event.inputs.version_bump }}
         run: |
-          LATEST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
-          echo "Latest tag: $LATEST_TAG"
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA:0:7}"
 
-          VERSION=${LATEST_TAG#v}
-          MAJOR=$(echo $VERSION | cut -d. -f1)
-          MINOR=$(echo $VERSION | cut -d. -f2)
-          PATCH=$(echo $VERSION | cut -d. -f3 | cut -d- -f1)
-
-          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
-            SEMVER="${{ github.ref_name }}"
-            SEMVER=${SEMVER#v}
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            SEMVER="${GITHUB_REF#refs/tags/v}"
             IS_RELEASE="true"
             echo "Building RELEASE version: $SEMVER"
           else
-            COMMITS_SINCE=$(git rev-list ${LATEST_TAG}..HEAD --count 2>/dev/null || echo "0")
-            SHORT_SHA=$(echo ${{ github.sha }} | cut -c1-7)
-
-            BUMP_TYPE="${{ github.event.inputs.version_bump }}"
-            if [[ "$BUMP_TYPE" == "major" ]]; then
-              MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0
-            elif [[ "$BUMP_TYPE" == "minor" ]]; then
-              MINOR=$((MINOR + 1)); PATCH=0
-            elif [[ "$BUMP_TYPE" == "patch" ]]; then
-              PATCH=$((PATCH + 1))
+            # Release tags only: vMAJOR.MINOR.PATCH. A prerelease tag (v2.0.0-rc.1)
+            # or any other tag is not a release to count from.
+            LATEST_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' 2>/dev/null || true)
+            if [[ "$LATEST_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}
+              COMMITS=$(git rev-list --count "${LATEST_TAG}..HEAD")
+              echo "Latest release: ${LATEST_TAG}, ${COMMITS} commits since"
+              case "${VERSION_BUMP:-none}" in
+                major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+                minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+                *)     PATCH=$((PATCH + 1)) ;;
+              esac
+            else
+              if [[ -n "$LATEST_TAG" ]]; then
+                echo "::warning title=Tag ignored for versioning::${LATEST_TAG} is not vMAJOR.MINOR.PATCH, so builds count from the start of history."
+              fi
+              COMMITS=$(git rev-list --count HEAD)
+              echo "No release tag yet: ${COMMITS} commits"
+              # The first release is 0.1.0 unless this build says it is 1.0.0.
+              if [[ "${VERSION_BUMP:-none}" == "major" ]]; then
+                MAJOR=1; MINOR=0; PATCH=0
+              else
+                MAJOR=0; MINOR=1; PATCH=0
+              fi
             fi
-
-            SEMVER="${MAJOR}.${MINOR}.${PATCH}-dev.${COMMITS_SINCE}-${SHORT_SHA}"
+            SEMVER="${MAJOR}.${MINOR}.${PATCH}-dev.${COMMITS}.g${SHORT_SHA}"
             IS_RELEASE="false"
             echo "Building DEVELOPMENT version: $SEMVER"
           fi
 
-          echo "semver=${SEMVER}"         >> $GITHUB_OUTPUT
-          echo "is_release=${IS_RELEASE}" >> $GITHUB_OUTPUT
+          echo "semver=${SEMVER}"         >> "$GITHUB_OUTPUT"
+          echo "is_release=${IS_RELEASE}" >> "$GITHUB_OUTPUT"
 
       - name: Extract metadata
         id: meta
