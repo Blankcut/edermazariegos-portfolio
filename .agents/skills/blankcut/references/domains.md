@@ -31,6 +31,19 @@ any other deployment config to serve a client domain — `attach` and `detach` a
 site-URL setting the app reads (for example `NEXT_PUBLIC_SITE_URL`) with `blankcut secrets set`;
 that is the app's own config, not routing.
 
+**A custom domain needs a production app.** Pointing one at a Rough Cut app (`buy`, `attach` or
+`transfer start` with `--app`) moves that app to production when the domain goes live: the full
+resource envelope, deploys reviewed before they merge, and billing at the production rate from the
+next invoice instead of the Rough Cut rate. The organization's owners get an email when it happens.
+It is one-way.
+
+**A subdomain of a domain the platform already hosts for your organization** (`site.example.com`
+when `example.com` is on Blank Cut) is attached the same way, `blankcut domains attach
+site.example.com --app <APP>`. There is nothing to add at a DNS provider: the platform writes its
+records in the parent domain's zone, uses the parent's certificate when it covers the name (a
+wildcard such as `*.example.com`), and otherwise issues one for it within minutes. It is not
+billed on top of the parent domain. Attach each app's own host; one app can serve several.
+
 **DNS for a domain the platform hosts** is managed with `blankcut domains records <domain>`,
 `records set` and `records rm`. Records marked as managed by Blank Cut (certificate validation,
 routing to the app) cannot be changed there; everything else — mail, verification TXT records — is
@@ -48,6 +61,8 @@ Rules for agents:
 - **Show the person the price** `buy` or `transfer start` prints and get their explicit go-ahead
   before passing `--yes`. Without `--yes` and without a terminal to ask on, these commands stop
   instead of spending money; that is the intended behaviour, not something to work around.
+- **Say that a Rough Cut app becomes a production app** before pointing a domain at one, and get
+  the person's go-ahead: it changes what the app costs, and it cannot be undone from the CLI.
 - **The transfer code is the person's to supply.** Have them run `transfer start` themselves (it
   asks without echoing), or set `BLANKCUT_DOMAIN_AUTH_CODE` in their own shell. Never ask for it in
   the conversation.

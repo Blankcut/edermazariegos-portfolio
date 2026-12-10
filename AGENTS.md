@@ -1,4 +1,4 @@
-<!-- BEGIN BLANKCUT PLATFORM: rev b52a799b9155 — managed by `blankcut sync`; do not edit inside this block -->
+<!-- BEGIN BLANKCUT PLATFORM: rev 39ea2114a0d3 — managed by `blankcut sync`; do not edit inside this block -->
 
 # Blank Cut Platform
 
@@ -128,6 +128,7 @@ The CLI has two flavors of commands. **Local** commands operate purely on the wo
 | `blankcut deprovision` | Tear down an app: delete its secrets and remove its deployment |
 | `blankcut diagnose` | Explain why a deployment is unhealthy, in plain language |
 | `blankcut domains <subcommand>` | Buy, transfer and connect custom domains, and manage their DNS |
+| `blankcut email <subcommand>` | Send email from your own domain, through Blank Cut or your own provider |
 | `blankcut init` | Scaffold the platform layout here (does NOT deploy — run promote next) |
 | `blankcut keys <subcommand>` | Manage an app's CI API key (the repo's BLANKCUT_API_KEY) |
 | `blankcut login` | Sign in and store an API key for this machine |
@@ -138,6 +139,7 @@ The CLI has two flavors of commands. **Local** commands operate purely on the wo
 | `blankcut scan <subcommand>` | Show this app's image vulnerability findings and what fixes them |
 | `blankcut schedule <subcommand>` | Run one of the app's endpoints on a recurring schedule |
 | `blankcut secrets <subcommand>` | Manage secrets for an app in AWS Parameter Store |
+| `blankcut spend <subcommand>` | See what an app's AI model calls cost, and turn AI spend monitoring on or off |
 | `blankcut status` | Show aggregated CI/CD/runtime status for an app |
 | `blankcut storage <subcommand>` | Manage the app's file storage |
 | `blankcut sync` | Refresh the Blank Cut guidance for coding agents in this repo |
@@ -166,9 +168,11 @@ The detail for each area is in a guide under `.agents/skills/blankcut/references
 | Deploy, or work out why a deploy is not live | `deploy.md` | `promote` proposes a change; nothing is live until `blankcut status --app <APP>` says so. Never add registry or cloud credentials to the build workflow. |
 | Store files or uploads | `storage.md` | No AWS access keys anywhere in the app, and every object key starts with `STORAGE_PREFIX`. |
 | Run something on a timer | `schedules.md` | A schedule calls an endpoint this app serves, authenticated with `BLANKCUT_CRON_SECRET`, no more often than every 5 minutes. |
+| Report or check what the app's AI model calls cost | `ai-spend.md` | An app reports only the model, token counts, timing and a feature label for its AI calls, never prompts or answers. `PITOT_OTLP_ENDPOINT` and `PITOT_INGEST_TOKEN` are never declared in `.env.example`. |
 | Use a value in the browser (`NEXT_PUBLIC_*`) | `public-config.md` | It is compiled in at build time, so changing it needs a rebuild. Anything under that prefix is public: never a secret. |
-| Fix image vulnerabilities, or a build the scan blocked | `scan.md` | Fix by upgrading the named package. Never work around the scan; request a waiver only for what cannot be fixed yet. |
-| Buy, transfer or connect a domain | `domains.md` | Show the person the price and get their go-ahead before passing `--yes`. Never ask for, write down or pass on a transfer code. Never hand-edit routing config. |
+| Fix image vulnerabilities, or a build the scan blocked | `scan.md` | A build that fails with "image scan blocked the push" is fixed in the code, not retried: `blankcut scan` names each package and the version that fixes it; upgrade, run the tests, push. Never get around the scan. For a finding no release fixes yet, request a waiver (`blankcut scan waive --vuln <id> --pkg <pkg> --reason "<what you tried>"`) and tell the person: it changes nothing until Blank Cut approves it. |
+| Buy, transfer or connect a domain | `domains.md` | Show the person the price and get their go-ahead before passing `--yes`. A domain on a Rough Cut app moves the app to production and its billing with it: say so first. Never ask for, write down or pass on a transfer code. Never hand-edit routing config. |
+| Send email from the app's domain, or set up sign-in emails | `email.md` | Never ask for an SMTP password or email key in the conversation; the person supplies it. Never pass `--replace` without their go-ahead. |
 | Create a new project | `new-project.md` | `blankcut provision` spends money from the moment it runs. Only when the user asks for a new project, and never retry a refusal. |
 
 **When something is broken**, start with `blankcut status --app <APP>` for the facts and `blankcut diagnose --app <APP>` for the likely cause; `deploy.md` has the rest.
@@ -215,7 +219,7 @@ Blank Cut runs a deliberately small, opinionated set of stacks so every app gets
 - Stay within the supported stack. Do **not** introduce a different language/runtime, or a framework the platform doesn't run.
 - Do **not** add infrastructure the platform doesn't provide (other databases, message brokers, search engines, etc.). If you think you need one, stop and ask — it likely means this app isn't a fit, or the capability should be requested from the platform team.
 - Every service runs as a container and must expose a **`/health`** endpoint that returns 200 when healthy.
-- Declare every environment variable the app needs in **`.env.example`** — that file is the allowlist the platform's secret store enforces. Public (`NEXT_PUBLIC_*`) keys belong there too; the public-config guide (§ 5) says how they reach the build.
+- Declare every environment variable the app needs in **`.env.example`** — that file is the allowlist the platform's secret store enforces. Public (`NEXT_PUBLIC_*`) keys belong there too; the public-config guide (§ 5) says how they reach the build. The one exception is the two AI spend variables in § 5, which the platform supplies.
 - Builds must be safe to run unattended: no piping downloaded scripts into a shell, no install-time hooks that fetch + execute, base images only from trusted registries. The onboarding gate flags these and pauses the app for review.
 
 This keeps the fleet consistent and lets the platform actually support what you ship.
