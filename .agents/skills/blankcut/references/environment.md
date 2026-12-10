@@ -26,6 +26,10 @@ Narrow it when you only need one answer: `context env`, `context secrets`, `cont
 
 - **`context data` lists the tables that actually exist**, with the columns and types. Write queries against that, not against what the ORM models imply — the two drift, and the database is the one that decides.
 
+## Calling another app
+
+An app accepts connections from inside its own deployment (the app, its Redis, its scheduled calls) and from the public internet through its hostname. Nothing else reaches it. So code that calls **another** Blank Cut app, one of your own included, must use that app's public `https://` address. An in-cluster address such as `<service>.<namespace>.svc.cluster.local` is not accepted from another app: the connection hangs and then times out, which reads like the other app being down when it is not.
+
 ## Match this repo instead of introducing a new pattern
 
 ```bash
